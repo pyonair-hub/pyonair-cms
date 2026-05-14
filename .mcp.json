@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "pnpm",
+      "env": {},
+      "args": [
+        "dlx",
+        "@playwright/mcp@latest",
+        "--caps=vision,verify,tracing,devtools",
+        "--isolated",
+        "--headless",
+        "--browser",
+        "chromium"
+      ]
+    }
+  }
+}

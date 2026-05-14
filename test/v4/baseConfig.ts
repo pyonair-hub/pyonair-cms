@@ -1,0 +1,220 @@
+import type { CollectionConfig, Config } from 'payload'
+
+import fs from 'fs'
+import { fileURLToPath } from 'node:url'
+import path from 'path'
+
+import { resetDB } from '../__helpers/shared/clearAndSeed/reset.js'
+import { devUser } from '../credentials.js'
+import { blocksSeedData } from './seed/blocksSeedData.js'
+import {
+  blocksFieldsSlug,
+  collectionSlugs,
+  relationshipFieldsSlug,
+  tagsSlug,
+  textFieldsSlug,
+} from './slugs.js'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+import ArrayFields from './collections/Array/index.js'
+import Autosave from './collections/Autosave/index.js'
+import BlocksFields from './collections/Blocks/index.js'
+import CheckboxFields from './collections/Checkbox/index.js'
+import CodeFields from './collections/Code/index.js'
+import CollapsibleFields from './collections/Collapsible/index.js'
+import DateFields from './collections/Date/index.js'
+import DraftVersions from './collections/DraftVersions/index.js'
+import EmailFields from './collections/Email/index.js'
+import FolderItems from './collections/FolderItems/index.js'
+import { Folders } from './collections/Folders/index.js'
+import GroupFields from './collections/Group/index.js'
+import JSONFields from './collections/JSON/index.js'
+import NumberFields from './collections/Number/index.js'
+import PasswordFields from './collections/Password/index.js'
+import PointFields from './collections/Point/index.js'
+import RadioFields from './collections/Radio/index.js'
+import RelationshipFields from './collections/Relationship/index.js'
+import RichTextFields from './collections/RichText/index.js'
+import RowFields from './collections/Row/index.js'
+import SelectFields from './collections/Select/index.js'
+import SlugFields from './collections/Slug/index.js'
+import TabsFields from './collections/Tabs/index.js'
+import Tags from './collections/Tags/index.js'
+import TextFields from './collections/Text/index.js'
+import TextareaFields from './collections/Textarea/index.js'
+import Rubbish from './collections/Trash/index.js'
+import Uploads from './collections/Upload/index.js'
+import UploadFields from './collections/UploadField/index.js'
+
+export const collections: CollectionConfig[] = [
+  {
+    slug: 'users',
+    admin: {
+      useAsTitle: 'email',
+    },
+    auth: true,
+    fields: [],
+  },
+  ArrayFields,
+  BlocksFields,
+  CheckboxFields,
+  CodeFields,
+  CollapsibleFields,
+  DateFields,
+  EmailFields,
+  FolderItems,
+  Folders,
+  GroupFields,
+  JSONFields,
+  NumberFields,
+  PasswordFields,
+  PointFields,
+  RadioFields,
+  RelationshipFields,
+  RichTextFields,
+  RowFields,
+  SelectFields,
+  SlugFields,
+  TabsFields,
+  Tags,
+  TextFields,
+  TextareaFields,
+  Uploads,
+  UploadFields,
+  DraftVersions,
+  Autosave,
+  Rubbish,
+]
+
+export const baseConfig: Partial<Config> = {
+  collections,
+  admin: {
+    importMap: {
+      baseDir: path.resolve(dirname),
+    },
+    components: {
+      afterNavLinks: ['./views/Components/NavLink.js#ComponentsNavLink'],
+      views: {
+        components: {
+          Component: './views/Components/index.js#ComponentsView',
+          path: '/components',
+        },
+      },
+    },
+  },
+  onInit: async (payload) => {
+    // Clear existing data before seeding
+    await resetDB(payload, collectionSlugs)
+
+    // Seed users
+    const devUserDoc = await payload.create({
+      collection: 'users',
+      data: {
+        email: devUser.email,
+        password: devUser.password,
+      },
+    })
+
+    const authors = [
+      { email: 'alice@example.com', password: 'password123' },
+      { email: 'bob@example.com', password: 'password123' },
+      { email: 'charlie@example.com', password: 'password123' },
+    ]
+
+    for (const author of authors) {
+      await payload.create({
+        collection: 'users',
+        data: author,
+      })
+    }
+
+    // Seed text-fields collection for relationship testing
+    const posts = [
+      { title: 'Getting Started with Payload' },
+      { title: 'Advanced Relationship Fields' },
+      { title: 'Building a Blog with Payload' },
+      { title: 'Understanding Collections' },
+      { title: 'Working with Uploads' },
+      { title: 'Custom Components Guide' },
+      { title: 'Authentication Deep Dive' },
+      { title: 'GraphQL vs REST API' },
+    ]
+
+    const createdPosts: { id: number | string }[] = []
+    for (const post of posts) {
+      const created = await payload.create({
+        collection: textFieldsSlug,
+        data: post,
+      })
+      createdPosts.push(created)
+    }
+
+    // Seed relationship-fields to test join field
+    await payload.create({
+      collection: relationshipFieldsSlug,
+      data: {
+        authorRequired: devUserDoc.id,
+        relatedPosts: createdPosts.slice(0, 3).map((p) => p.id) as string[],
+      },
+    })
+    await payload.create({
+      collection: relationshipFieldsSlug,
+      data: {
+        authorRequired: devUserDoc.id,
+        relatedPosts: createdPosts.slice(3, 6).map((p) => p.id) as string[],
+      },
+    })
+
+    // Seed blocks collection
+    await payload.create({
+      collection: blocksFieldsSlug,
+      data: blocksSeedData,
+    })
+
+    // Seed tags hierarchy for testing hierarchy field
+    const techTag = await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Technology' },
+    })
+
+    const frontendTag = await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Frontend', parent: techTag.id },
+    })
+
+    await payload.create({
+      collection: tagsSlug,
+      data: { name: 'React', parent: frontendTag.id },
+    })
+
+    await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Vue', parent: frontendTag.id },
+    })
+
+    const backendTag = await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Backend', parent: techTag.id },
+    })
+
+    await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Node.js', parent: backendTag.id },
+    })
+
+    await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Python', parent: backendTag.id },
+    })
+
+    await payload.create({
+      collection: tagsSlug,
+      data: { name: 'Design' },
+    })
+  },
+  typescript: {
+    outputFile: path.resolve(dirname, 'payload-types.ts'),
+  },
+}
