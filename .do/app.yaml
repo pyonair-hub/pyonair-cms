@@ -1,0 +1,26 @@
+name: pyonair-cms
+region: nyc
+services:
+  - name: web
+    github:
+      repo: pyonair-hub/pyonair-cms
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 3000
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-2gb
+    envs:
+      - key: DATABASE_URL
+        value: ${db.DATABASE_URL}
+        scope: RUN_TIME
+      - key: PAYLOAD_SECRET
+        value: pyonair-cms-secret-change-me
+        scope: RUN_TIME
+      - key: NODE_ENV
+        value: production
+        scope: RUN_TIME
+databases:
+  - name: db
+    engine: PG
+    production: false
